@@ -136,15 +136,14 @@ extended_regression:
       vm-size:
         ibmc: cx2-8x16
         aws: m6g.xlarge
-    # Commented out for now, as the macos tests need to be updated for the 10.0 release.
-    # - name: "Test SMB macos Tier-4 Test Cases"
-    #   suite: suites/umbrella/smb/tier-4-smb-macos.yaml
-    #   global-conf: conf/umbrella/smb/1admin-4node-1client-cluster.yaml
-    #   vm-size:
-    #     ibmc: cx2-8x16
-    #     aws: m6g.xlarge
-    #   version:
-    #       - 9.2
+    - name: "Test SMB macos Tier-4 Test Cases"
+      suite: suites/umbrella/smb/tier-4-smb-macos.yaml
+      global-conf: conf/umbrella/smb/1admin-4node-1client-cluster.yaml
+      vm-size:
+        ibmc: cx2-8x16
+        aws: m6g.xlarge
+      version:
+          - 9.2
 
 # Commented out for now, as the upgrade tests need to be updated for the 10.0 release.
 upgrade:
