@@ -95,6 +95,13 @@ regression:
           ibmc: cx2-8x16
         build:
           - ibm
+      - name: "Test suite ceph nvmeof top connection tests"
+        suite: suites/umbrella/nvmeof/tier-2_nvmeof_top_connection.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        build:
+          - ibm
 
 extended_regression:
     metadata:
@@ -131,79 +138,61 @@ extended_regression:
         build:
           - ibm
 
-# Commented out for now, as the upgrade tests need to be updated for the 10.0 release.
-# upgrade:
-#     metadata:
-#       cloud:
-#         - ibmc
-#         - aws
-#     suites:
-#       - name: "TEST NVMe Upgrade from 9.1x to 9.2 Latest with all features enabled"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_comprehensive_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         platform:
-#           - rhel-10
-#         build:
-#           - ibm
-#         version:
-#           - 9.2
-#       - name: "TEST NVMe Upgrade from 9.1x to 9.2 Latest"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_91-to-9x_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         platform:
-#           - rhel-10
-#         build:
-#           - ibm
-#         version:
-#           - 9.2
-#       - name: "TEST NVMe Upgrade from 9.0x to 9.2 Latest"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_90-to-9x_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         platform:
-#           - rhel-10
-#         build:
-#           - ibm
-#         version:
-#           - 9.2
-#       - name: "TEST NVMe Upgrade from 9.0x to 9.1 Latest"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_90-to-9x_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         platform:
-#           - rhel-10
-#         build:
-#           - ibm
-#         version:
-#           - 9.1
-#       - name: "TEST NVMe Upgrade from 8.1x to 9.x Latest"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_8x-to-9x_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         platform:
-#           - rhel-9
-#         build:
-#           - ibm
-#       - name: "TEST NVMe Upgrade from 7.1x to 9.x Latest"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_7x-to-9x_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         platform:
-#           - rhel-9
-#         build:
-#           - ibm
-#       - name: "TEST NVMe Upgrade from Build to Build Latest"
-#         suite: suites/umbrella/nvmeof/tier-2_nvmeof_b2b_upgrade.yaml
-#         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
-#         vm-size:
-#           ibmc: cx2-8x16
-#         build:
-#           - ibm
+upgrade:
+    metadata:
+      cloud:
+        - ibmc
+        - aws
+    suites:
+      - name: "TEST NVMe Upgrade from 9.1x to 10.0 Latest with all features enabled"
+        suite: suites/umbrella/nvmeof/tier-2_nvmeof_comprehensive_upgrade.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        platform:
+          - rhel-10
+        build:
+          - ibm
+      - name: "TEST NVMe Upgrade from 9.1x to 10.0 Latest"
+        suite: suites/umbrella/nvmeof/tier-2_nvmeof_91-to-9x_upgrade.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        platform:
+          - rhel-10
+        build:
+          - ibm
+      - name: "TEST NVMe Upgrade from 9.0x to 10.0 Latest"
+        suite: suites/umbrella/nvmeof/tier-2_nvmeof_90-to-9x_upgrade.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        platform:
+          - rhel-10
+        build:
+          - ibm
+      # - name: "TEST NVMe Upgrade from 8.1x to 10.0 Latest"
+      #   suite: suites/umbrella/nvmeof/tier-2_nvmeof_8x-to-9x_upgrade.yaml
+      #   global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+      #   vm-size:
+      #     ibmc: cx2-8x16
+      #   platform:
+      #     - rhel-9
+      #   build:
+      #     - ibm
+      # - name: "TEST NVMe Upgrade from 7.1x to 10.0 Latest"
+      #   suite: suites/umbrella/nvmeof/tier-2_nvmeof_7x-to-9x_upgrade.yaml
+      #   global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+      #   vm-size:
+      #     ibmc: cx2-8x16
+      #   platform:
+      #     - rhel-9
+      #   build:
+      #     - ibm
+      - name: "TEST NVMe Upgrade from Build to Build Latest"
+        suite: suites/umbrella/nvmeof/tier-2_nvmeof_b2b_upgrade.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        build:
+          - ibm
