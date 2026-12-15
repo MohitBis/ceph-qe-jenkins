@@ -102,6 +102,13 @@ regression:
           ibmc: cx2-8x16
         build:
           - ibm
+      - name: "Test suite ceph nvmeof tlspsk tests"
+        suite: suites/umbrella/nvmeof/tier-2_nvmeof_tlspsk_tests.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_2GW_1Client.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        build:
+          - ibm
 
 extended_regression:
     metadata:
@@ -133,6 +140,13 @@ extended_regression:
       - name: "Extended tests on NVMeoF alerts and health checks and events"
         suite: suites/umbrella/nvmeof/tier-2_nvmeof-alerts_health-checks-events-extended.yaml
         global-conf: conf/umbrella/nvmeof/ceph_nvmeof_ha_cluster_4nodes.yaml
+        vm-size:
+          ibmc: cx2-8x16
+        build:
+          - ibm
+      - name: "Extended tests on NVMeoF tlspsk with rbd mirroring"
+        suite: suites/umbrella/nvmeof/tier-3_nvmeof_tlspsk_rbd_mirror.yaml
+        global-conf: conf/umbrella/nvmeof/ceph_nvmeof_rbd_mirror.yaml
         vm-size:
           ibmc: cx2-8x16
         build:
