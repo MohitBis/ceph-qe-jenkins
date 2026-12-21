@@ -1,0 +1,173 @@
+// Import shared library
+@Library("ceph-qe-libs@main") _
+
+def jobConfigs = [:]
+def suites = [:]
+def testSuitesMap = [:]
+
+
+pipeline {
+    options {
+        buildDiscarder(logRotator(numToKeepStr: "30", daysToKeepStr: "90"))
+        timeout(time: 12, unit: 'HOURS')
+    }
+
+    agent {
+        label "agents"
+    }
+
+    stages {
+        stage("Validate") {
+            steps {
+                script {
+                    jobConfigs = generateJobConfigs(job: params.JOB)
+
+                    if (!params.GLOBAL_CONF?.trim() || !params.FG?.trim()) {
+                        currentBuild.result = "ABORTED"
+                        error("FG and GLOBAL_CONF are required. GLOBAL_CONF must be a baremetal cluster yaml.")
+                    }
+
+                    echo "Parameters validated successfully ..."
+                }
+            }
+        }
+
+        stage("Setup") {
+            steps {
+                script {
+                    setupCephCiRepo(
+                        python: jobConfigs.python,
+                        venvDir: jobConfigs.venvDir,
+                        gitUrl: jobConfigs.gitUrl,
+                        gitDir: jobConfigs.gitDir,
+                        gitBranch: jobConfigs.gitBranch,
+                        cloudType: jobConfigs.cloudType,
+                        ibmcCredFile: jobConfigs.ibmcCredFile,
+                        credentialId: jobConfigs.credentialId
+                    )
+                    echo "Ceph CI repository setup completed successfully ..."
+                }
+            }
+        }
+
+        stage("Fetch Suites") {
+            steps {
+                script {
+                    // Metadata stages are tagged ibmc/aws. Select the suite list with
+                    // ibmc, then run each suite with --cloud baremetal and the
+                    // caller-supplied cluster conf.
+                    suites = fetchTestSuites(
+                        rhBuild: jobConfigs.rhBuild,
+                        fg: params.FG,
+                        job: params.JOB,
+                        platform: jobConfigs.platform,
+                        cloudType: "ibmc",
+                        buildType: jobConfigs.buildType,
+                        python: "${jobConfigs.gitDir}/${jobConfigs.venvDir}/bin/python"
+                    )
+                }
+            }
+        }
+
+        stage("Get Stages") {
+            steps {
+                script {
+                    def stageKey = params.JOB.toLowerCase()
+                    def stageSuites = suites[stageKey]?.suites
+                    if (!stageSuites) {
+                        currentBuild.result = "ABORTED"
+                        error("No suites found for job '${stageKey}' fg '${params.FG}'.")
+                    }
+
+                    stageSuites.each { suite ->
+                        def suiteName = suite.name
+                        def suitePath = suite.suite
+                        def suiteCustomConfig = suite.custom_config
+                        def stageCustomConfig = suites[stageKey].metadata?.custom_config
+
+                        echo "Executing suite: ${suitePath} with baremetal config: ${params.GLOBAL_CONF}"
+
+                        testSuitesMap[suiteName] = {
+                            stage(suiteName) {
+                                def logDir = [jobConfigs.logDir, suiteName].join("/")
+                                def prefix = "${jobConfigs.prefix.take(6)}${env.BUILD_NUMBER}-${generatePrefixString()}"
+
+                                try {
+                                    execTestSuites(
+                                        gitDir: jobConfigs.gitDir,
+                                        venvDir: jobConfigs.venvDir,
+                                        instanceName: prefix,
+                                        cloudType: "baremetal",
+                                        product: jobConfigs.product,
+                                        platform: jobConfigs.platform,
+                                        release: jobConfigs.release,
+                                        logDir: logDir,
+                                        globalConf: params.GLOBAL_CONF,
+                                        suite: suitePath,
+                                        ibmcCredFile: jobConfigs.ibmcCredFile,
+                                        inventory: jobConfigs.inventory,
+                                        logLevel: jobConfigs.logLevel,
+                                        customConfig: jobConfigs.customConfig,
+                                        stageCustomConfig: stageCustomConfig,
+                                        suiteCustomConfig: suiteCustomConfig,
+                                        buildType: jobConfigs.buildType,
+                                        enableFirewall: jobConfigs.enableFirewall,
+                                        rhsCephRepo: jobConfigs.rhsCephRepo,
+                                        hotfixRepo: jobConfigs.hotfixRepo,
+                                        containerImage: jobConfigs.containerImage,
+                                        additionalArgs: jobConfigs.additionalArgs,
+                                        skipSosReport: params.SKIP_SOS_REPORT,
+                                        skipSubscription: jobConfigs.skipSubscription,
+                                        manifestSection: jobConfigs.manifestSection
+                                    )
+                                } catch (Exception e) {
+                                    echo "Suite ${suiteName} failed: ${e.message}"
+                                    currentBuild.result = "UNSTABLE"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        stage("Execute Suites") {
+            steps {
+                script {
+                    parallel testSuitesMap
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                echo "Send results to ${params.EMAIL_ADDRESS}"
+                publishTestResults(
+                    cephVersion: jobConfigs.cephVersion,
+                    rhsCephRepo: jobConfigs.rhsCephRepo,
+                    containerImage: jobConfigs.containerImage,
+                    buildType: jobConfigs.buildType,
+                    rhBuild: jobConfigs.rhBuild,
+                    platform: jobConfigs.platform,
+                    release: params.RELEASE,
+                    cloudType: "baremetal",
+                    logDir: jobConfigs.logDir,
+                    resultsDir: jobConfigs.resultsDir,
+                    resultsSummary: jobConfigs.resultsSummary,
+                    artifacts: jobConfigs.artifacts,
+                    emailBody: jobConfigs.emailBody,
+                    emailAddr: params.EMAIL_ADDRESS,
+                    rpLaunchUrl: jobConfigs.rpLaunchUrl,
+                    rpLaunchName: jobConfigs.rpLaunchName,
+                    rpLaunchDesc: jobConfigs.rpLaunchDesc,
+                    rpLaunchAttributes: jobConfigs.rpLaunchAttributes,
+                    rpProjectName: jobConfigs.rpProjectName,
+                    enableReportPortal: jobConfigs.enableReportPortal,
+                    enableGoogleSheet: jobConfigs.enableGoogleSheet
+                )
+            }
+        }
+    }
+}

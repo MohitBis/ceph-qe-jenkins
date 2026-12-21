@@ -96,6 +96,8 @@ def call(Map parameters) {
         jobConfig.vpcName = params.VPC_NAME ?: cephciConfigs.VPC_NAME
     } else if ( jobConfig.cloudType == "aws" ) {
         jobConfig.vpcName = null  // Not used for AWS cleanup
+    } else if ( jobConfig.cloudType == "baremetal" ) {
+        jobConfig.vpcName = null
     }
 
     // Set inventory file.
@@ -111,6 +113,12 @@ def call(Map parameters) {
         println("IBMC inventory for vpc=${jobConfig.vpcName} platform=${jobConfig.platform}: ${jobConfig.inventory}")
     } else if ( jobConfig.cloudType == "aws" ) {
         jobConfig.inventory = cephciConfigs.AWS_INVENTORY[jobConfig.platform] ?: cephciConfigs.AWS_INVENTORY["rhel-9"]
+    } else if ( jobConfig.cloudType == "baremetal" ) {
+        if ( ! params.INVENTORY?.trim() ) {
+            currentBuild.result = "ABORTED"
+            error("Baremetal runs require INVENTORY (path to the cluster inventory yaml).")
+        }
+        jobConfig.inventory = params.INVENTORY.trim()
     } else {
         abort("Inventory file not provided for cloud type: ${jobConfig.cloudType}")
     }
@@ -168,12 +176,14 @@ def call(Map parameters) {
             2) Manifest defaults (fallback)
     ----------------------------------------------------------------------------- */
 
-    // Collect images that need to be synced (skip for AWS cloud type)
+    // Collect images that need to be synced.
+    // AWS and baremetal do not sync into the lab NGINX registry.
+    def skipLocalImageSync = jobConfig.cloudType in ["aws", "baremetal"]
     def imagesToSync = []
 
     recipeContent."${params.RELEASE}".images.each { image, url ->
-        // Check if image exists in registry (skip skopeo check for AWS)
-        if ( jobConfig.cloudType != "aws" && ! checkImageInRegistry(url) ) {
+        // Check if image exists in registry (skip skopeo check when not using the lab mirror)
+        if ( ! skipLocalImageSync && ! checkImageInRegistry(url) ) {
             println("Image ${image}=${url} is not available in source registry, will sync...")
             imagesToSync << url
         }
@@ -197,8 +207,8 @@ def call(Map parameters) {
         }
     }
 
-    // Sync all missing images in batch using syncBlueImages (skip for AWS cloud type)
-    if ( jobConfig.cloudType != "aws" && imagesToSync.size() > 0 ) {
+    // Sync all missing images in batch using syncBlueImages
+    if ( ! skipLocalImageSync && imagesToSync.size() > 0 ) {
         println("Syncing ${imagesToSync.size()} missing image(s) to local registry...")
 
         try {
@@ -210,8 +220,8 @@ def call(Map parameters) {
             currentBuild.result = "ABORTED"
             error("Failed to sync images to local registry: ${e.getMessage()}")
         }
-    } else if ( jobConfig.cloudType == "aws" ) {
-        println("Skipping image sync to local registry for AWS cloud type")
+    } else if ( skipLocalImageSync ) {
+        println("Skipping image sync to local registry for ${jobConfig.cloudType}")
     }
 
     // If repo is provided, use that repo instead of the manifestFile one.

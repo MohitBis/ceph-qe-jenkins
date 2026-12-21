@@ -1,0 +1,123 @@
+// Import shared library
+@Library("ceph-qe-libs@main") _
+
+def job = "executor"
+def jobConfigs = [:]
+
+
+pipeline {
+    options {
+        buildDiscarder(logRotator(numToKeepStr: "10", daysToKeepStr: "7"))
+        timeout(time: 8, unit: 'HOURS')
+    }
+
+    agent {
+        label "agents"
+    }
+
+    stages {
+        stage("Validate") {
+            steps {
+                script {
+                    jobConfigs = generateJobConfigs(job: job)
+
+                    if (!params.SUITE?.trim() || !params.GLOBAL_CONF?.trim()) {
+                        currentBuild.result = "ABORTED"
+                        error("SUITE and GLOBAL_CONF are required. GLOBAL_CONF must be a baremetal cluster yaml.")
+                    }
+
+                    echo "Parameters validated successfully ..."
+                }
+            }
+        }
+
+        stage("Setup") {
+            steps {
+                script {
+                    setupCephCiRepo(
+                        python: jobConfigs.python,
+                        venvDir: jobConfigs.venvDir,
+                        gitUrl: jobConfigs.gitUrl,
+                        gitDir: jobConfigs.gitDir,
+                        gitBranch: jobConfigs.gitBranch,
+                        cloudType: jobConfigs.cloudType,
+                        ibmcCredFile: jobConfigs.ibmcCredFile,
+                        credentialId: jobConfigs.credentialId
+                    )
+                    echo "Ceph CI repository setup completed successfully ..."
+                }
+            }
+        }
+
+        stage("Execute") {
+            steps {
+                script {
+                    def prefix = "${jobConfigs.prefix.take(6)}${env.BUILD_NUMBER}-${generatePrefixString()}"
+                    def suiteName = params.SUITE.tokenize('/').last()
+                                    .replaceFirst(/\.[^.]+$/, "")
+                                    .replaceAll(/[^A-Za-z0-9_]/, "_")
+                    def logDir = [jobConfigs.logDir, suiteName].join("/")
+
+                    execTestSuites(
+                        gitDir: jobConfigs.gitDir,
+                        venvDir: jobConfigs.venvDir,
+                        instanceName: prefix,
+                        cloudType: "baremetal",
+                        product: jobConfigs.product,
+                        release: jobConfigs.release,
+                        platform: jobConfigs.platform,
+                        globalConf: params.GLOBAL_CONF,
+                        logDir: logDir,
+                        suite: params.SUITE,
+                        ibmcCredFile: jobConfigs.ibmcCredFile,
+                        inventory: jobConfigs.inventory,
+                        logLevel: jobConfigs.logLevel,
+                        customConfig: jobConfigs.customConfig,
+                        buildType: jobConfigs.buildType,
+                        enableFipsMode: jobConfigs.enableFipsMode,
+                        enableFirewall: jobConfigs.enableFirewall,
+                        rhsCephRepo: jobConfigs.rhsCephRepo,
+                        hotfixRepo: jobConfigs.hotfixRepo,
+                        containerImage: jobConfigs.containerImage,
+                        additionalArgs: jobConfigs.additionalArgs,
+                        skipSosReport: jobConfigs.skipSosReport,
+                        skipSubscription: jobConfigs.skipSubscription,
+                        manifestSection: jobConfigs.manifestSection
+                    )
+
+                    echo "Test execution completed successfully."
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                echo "Send results to ${params.EMAIL_ADDRESS}"
+                publishTestResults(
+                    cephVersion: jobConfigs.cephVersion,
+                    rhsCephRepo: jobConfigs.rhsCephRepo,
+                    containerImage: jobConfigs.containerImage,
+                    buildType: jobConfigs.buildType,
+                    rhBuild: jobConfigs.rhBuild,
+                    platform: jobConfigs.platform,
+                    cloudType: "baremetal",
+                    logDir: jobConfigs.logDir,
+                    resultsDir: jobConfigs.resultsDir,
+                    resultsSummary: jobConfigs.resultsSummary,
+                    artifacts: jobConfigs.artifacts,
+                    emailBody: jobConfigs.emailBody,
+                    emailAddr: params.EMAIL_ADDRESS,
+                    rpLaunchUrl: jobConfigs.rpLaunchUrl,
+                    rpLaunchName: jobConfigs.rpLaunchName,
+                    rpLaunchDesc: jobConfigs.rpLaunchDesc,
+                    rpLaunchAttributes: jobConfigs.rpLaunchAttributes,
+                    rpProjectName: jobConfigs.rpProjectName,
+                    enableReportPortal: jobConfigs.enableReportPortal,
+                    enableGoogleSheet: jobConfigs.enableGoogleSheet
+                )
+            }
+        }
+    }
+}
